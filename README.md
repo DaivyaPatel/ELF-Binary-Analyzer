@@ -1,219 +1,147 @@
 # ELF Binary Analyzer
 
-A full-stack web platform for static analysis of ELF binaries. Upload any Linux ELF executable and get a structured, shareable report covering security mitigations, entropy analysis, symbol tables, and suspicious string extraction - all without a local toolchain.
+A pure static reverse-engineering and binary-analysis toolkit for Linux **ELF32** and **ELF64** binaries (little-endian and big-endian), built entirely in Python with no web servers, databases, or external runtime dependencies required.
+
+Inspect headers, segments, sections, symbols, relocations, exploit mitigations (`checksec`), Shannon entropy & packing anomalies, virtual-address-mapped strings & IOCs, x86/x86-64 disassembly with string/symbol cross-references, control-flow graphs (CFGs), and binary patch diffs directly from the terminal or Python.
 
 ---
 
-## What It Does
+## Key Capabilities
 
-- **ELF Header parsing** - class, endianness, entry point, machine type, OS/ABI
-- **Section & segment table** - full breakdown of all sections and program headers
-- **Symbol table** - imported and exported functions with binding and type info
-- **Security mitigation detection** - NX, PIE, Full/Partial RELRO, Stack Canary, RPATH
-- **Entropy analysis** - per-section Shannon entropy with packed/encrypted section flagging (threshold: 7.0)
-- **Suspicious string extraction** - regex-matched IPs, URLs, shell commands, file paths, crypto constants
-- **Persistent history** - every analysis run stored per user, searchable and re-openable
-- **Shareable reports** - public report links require no login to view
-- **REST API** - full programmatic access via API key
-
----
-
-## Tech Stack
-
-| Layer | Technology |
-|---|---|
-| Frontend | React 18, Vite, Tailwind CSS, TanStack Query, Recharts |
-| Backend | Node.js 20, Express 5, Prisma ORM |
-| Queue | Bull + Redis 7 |
-| Analysis Worker | Python 3.11, pyelftools |
-| Database | PostgreSQL 16 |
-| Infrastructure | Docker Compose, Nginx |
+- **Pure-Python ELF32 / ELF64 Parser** (`elf_analyzer/parser.py`)
+  - Parses `Ehdr`, `Phdr`, and `Shdr` for both little-endian (`ELFDATA2LSB`) and big-endian (`ELFDATA2MSB`) binaries.
+  - Handles stripped or sectionless ELF binaries (`e_shoff == 0`) by falling back to `PT_DYNAMIC` and `PT_NOTE` segments.
+  - Extracts `.dynsym`, `.symtab`, `DT_NEEDED` shared libraries, `.dynamic` tags, `SHT_REL`/`SHT_RELA` relocations (`x86_64`, `i386`, `AArch64`), and GNU notes (`NT_GNU_BUILD_ID`, `NT_GNU_ABI_TAG`, `NT_GNU_PROPERTY_TYPE_0`).
+  - Bidirectional `vaddr_to_offset` / `offset_to_vaddr` translation and structural anomaly checks (RWX `PT_LOAD` segments, out-of-bounds sections, anomalous entry points).
+- **Hardening & Exploit Mitigation Audit (`checksec`)** (`elf_analyzer/checksec.py`)
+  - Detects **NX** (`PT_GNU_STACK`), **PIE** (`ET_DYN` + `PT_INTERP`/`DF_1_PIE`), **Partial/Full RELRO**, **Stack Canaries** (`__stack_chk_fail`), **FORTIFY_SOURCE** (`*_chk`), **Intel CET** (`IBT`, `SHSTK`), **AArch64 CFI** (`BTI`, `PAC`), insecure `RPATH`/`RUNPATH`, `TEXTREL`, and `RWX` segments with an overall `0–100` hardening score.
+- **Entropy, Chi-Square & Overlay Scanner** (`elf_analyzer/entropy.py`)
+  - Computes file-wide, per-section, and 64-window Shannon entropy (`0.0–8.0` bits/byte), Chi-square byte uniformity, Unicode sparkline profiles, packed section flagging (`>= 7.0` bits/byte), and trailing overlay detection.
+- **Strings, IOC Extractor & Hexdump** (`elf_analyzer/strings.py`)
+  - Extracts ASCII and UTF-16LE strings mapped to ELF sections and virtual addresses.
+  - Categorizes URLs, IPv4 addresses, Unix paths, shell commands, anti-debug/sensitive APIs (`ptrace`, `TracerPid`, `LD_PRELOAD`, `execve`), and packer markers (`UPX!`, `MPRESS`).
+  - Provides colorized 16-byte hex + ASCII dumps by section, file offset, or virtual address.
+- **Disassembler, Xrefs & Control-Flow Graphs** (`elf_analyzer/disasm.py`)
+  - Uses `capstone` automatically when installed for multi-architecture disassembly (`x86`, `x86_64`, `ARM`, `AArch64`, `MIPS`), with a zero-dependency native x86/x86-64 decoder fallback.
+  - Annotates `call`/`jmp`/`jcc` targets with symbol/PLT names and resolves RIP-relative string cross-references (`; "/bin/sh"`).
+  - Builds basic-block CFGs via `networkx.DiGraph` with Graphviz **DOT** and **Mermaid** export.
+- **Binary Patch & Variant Diffing** (`elf_analyzer/diff.py`)
+  - Compares two ELF binaries across file size, entropy deltas, hardening score/mitigation changes, added/removed/modified sections, shared libraries, symbols, and IOCs.
+- **Rich Terminal CLI, Interactive Shell & Exporters** (`elf_analyzer/cli.py`, `elf_analyzer/report.py`)
+  - Colorized terminal tables and panels powered by `rich` and `click`, an interactive `rev>` REPL shell, plus structured JSON and Markdown report exports.
 
 ---
 
 ## Project Structure
 
-```
-elf-binary-analyzer/
-├── api/                  # Express API server
-│   ├── src/
-│   │   ├── routes/       # Auth, upload, reports, keys
-│   │   ├── middleware/   # requireAuth, sanitize, rateLimiter
-│   │   ├── queue/        # Bull producer
-│   │   └── jobs/         # Cleanup cron
-│   ├── prisma/
-│   │   └── schema.prisma
-│   └── Dockerfile
-├── worker/               # Python analysis worker
-│   ├── analyzer/
-│   │   ├── elf_header.py
-│   │   ├── sections.py
-│   │   ├── segments.py
-│   │   ├── symbols.py
-│   │   ├── mitigations.py
-│   │   ├── entropy.py
-│   │   └── strings.py
-│   ├── worker.py
-│   └── Dockerfile
-├── frontend/             # React + Vite app
-│   ├── src/
-│   │   ├── pages/        # Login, Register, Dashboard, Analyze, Report, Settings
-│   │   ├── components/
-│   │   │   └── report/   # OverviewTab, SectionsTab, SymbolsTab, MitigationsTab, EntropyTab, StringsTab
-│   │   └── context/      # AuthContext
-│   └── Dockerfile
-└── docker/
-    ├── docker-compose.yml
-    ├── docker-compose.prod.yml
-    └── nginx/
-        └── nginx.conf
+```text
+ELF-Binary-Analyzer/
+├── analyze.py                 # Top-level CLI runner
+├── pyproject.toml             # Package metadata and `elf-analyzer` script entry point
+├── requirements.txt           # Python dependencies
+├── elf_analyzer/
+│   ├── __init__.py
+│   ├── constants.py           # ELF enums, flags, dynamic tags, relocation & note IDs
+│   ├── parser.py              # Pure-Python ELF32/ELF64 parser & anomaly detector
+│   ├── checksec.py            # Mitigation & hardware CFI auditor
+│   ├── entropy.py             # Shannon entropy, chi-square & overlay scanner
+│   ├── strings.py             # VAddr-mapped ASCII/UTF-16LE strings, IOCs & hexdump
+│   ├── disasm.py              # Disassembler, xrefs & basic-block CFG builder
+│   ├── diff.py                # Binary patch & variant diffing engine
+│   ├── report.py              # Unified report builder + JSON / Markdown exporters
+│   └── cli.py                 # Click + Rich CLI commands and interactive RE shell
+└── tests/
+    ├── fixtures.py            # Programmatic ELF32/ELF64 (LSB/MSB) binary fixtures
+    ├── test_parser.py         # Parser, relocation, note & anomaly tests
+    └── test_analysis.py       # Checksec, entropy, disasm, CFG, diff & CLI tests
 ```
 
 ---
 
-## Getting Started
+## Installation
 
 ### Prerequisites
+- Python 3.10+
 
-- Docker and Docker Compose
-- Node.js 20+ (for local development without Docker)
-- Python 3.11+ (for local worker development)
-
-### Setup
-
-**1. Clone the repo**
+### Install dependencies
 ```bash
-git clone https://github.com/DaivyaPatel/elf-binary-analyzer.git
-cd elf-binary-analyzer
-```
-
-**2. Configure environment**
-```bash
-cp .env.example .env
-# Edit .env and fill in all required values
-```
-
-**3. Start all services**
-```bash
-docker compose -f docker/docker-compose.yml up --build
-```
-
-**4. Run database migrations**
-```bash
-docker compose exec api npx prisma migrate deploy
-```
-
-**5. Open the app**
-```
-http://localhost:80
+git clone https://github.com/DaivyaPatel/ELF-Binary-Analyzer.git
+cd ELF-Binary-Analyzer
+python -m venv .venv
+# Linux/macOS: source .venv/bin/activate
+# Windows:     .venv\Scripts\activate
+pip install -r requirements.txt
+# Optional: install editable package + capstone for multi-arch disassembly
+pip install -e ".[disasm]"
 ```
 
 ---
 
-## Environment Variables
+## CLI Usage
 
-```env
-DATABASE_URL=postgresql://user:pass@postgres:5432/elfanalyzer
-REDIS_URL=redis://redis:6379
-JWT_SECRET=<minimum 64 character random hex string>
-UPLOAD_DIR=/app/uploads
-MAX_FILE_SIZE=52428800
-NODE_ENV=development
-```
-
----
-
-## API Reference
-
-All endpoints require `Authorization: Bearer <token>` unless marked public.
-
-| Method | Route | Auth | Description |
-|---|---|---|---|
-| POST | `/api/auth/register` | None | Create account |
-| POST | `/api/auth/login` | None | Returns JWT |
-| POST | `/api/upload` | Required | Upload ELF binary, returns jobId |
-| GET | `/api/jobs/:id` | Required | Poll job status + result |
-| GET | `/api/reports` | Required | List analysis history |
-| GET | `/api/reports/:id` | Required | Fetch full report JSON |
-| DELETE | `/api/reports/:id` | Required | Delete report + binary |
-| PATCH | `/api/reports/:id/share` | Required | Toggle public sharing |
-| GET | `/api/public/:id` | None | View public report |
-| POST | `/api/keys/generate` | Required | Generate API key |
-
-### Example: Upload and analyze a binary
+Run via `python analyze.py <command>` (or `elf-analyzer <command>` if installed via `pip install -e .`):
 
 ```bash
-# Login
-TOKEN=$(curl -s -X POST http://localhost:3000/api/auth/login \
-  -H "Content-Type: application/json" \
-  -d '{"email":"you@example.com","password":"yourpassword"}' \
-  | jq -r '.token')
+# Full static inspection overview
+python analyze.py inspect ./target.elf
 
-# Upload binary
-JOB_ID=$(curl -s -X POST http://localhost:3000/api/upload \
-  -H "Authorization: Bearer $TOKEN" \
-  -F "file=@/path/to/binary" \
-  | jq -r '.jobId')
+# Detailed ELF header, program headers, .dynamic tags, and GNU notes
+python analyze.py headers ./target.elf
 
-# Poll for result
-curl http://localhost:3000/api/jobs/$JOB_ID \
-  -H "Authorization: Bearer $TOKEN"
+# Section table with permissions, addresses, sizes, and entropy
+python analyze.py sections ./target.elf
+
+# Exploit mitigations & hardening score
+python analyze.py checksec ./target.elf
+
+# Symbols, DT_NEEDED libraries, and relocations
+python analyze.py symbols ./target.elf --filter main --relocs
+
+# VAddr-mapped strings and categorized IOCs
+python analyze.py strings ./target.elf --min-len 5 --iocs-only
+
+# Hexdump of a section, offset, or virtual address
+python analyze.py hexdump ./target.elf --section .rodata --length 256
+
+# Disassembly with symbol & string xref annotations
+python analyze.py disasm ./target.elf --symbol main --count 60
+
+# Extract basic-block Control-Flow Graph (table, dot, or mermaid)
+python analyze.py cfg ./target.elf --symbol main --format mermaid
+
+# Diff two ELF binaries (patch / variant comparison)
+python analyze.py diff ./v1.elf ./v2.elf
+
+# Export structured JSON or Markdown report
+python analyze.py export ./target.elf -o report.json -f json
+python analyze.py export ./target.elf -o report.md -f md
+
+# Launch interactive reverse-engineering REPL
+python analyze.py shell ./target.elf
 ```
 
 ---
 
-## Analysis Report Structure
+## Python API Usage
 
-```json
-{
-  "id": "uuid",
-  "filename": "binary",
-  "elfHeader": {
-    "elfClass": "ELF64",
-    "dataEncoding": "LSB",
-    "osABI": "UNIX - System V",
-    "entryPoint": "0x401080",
-    "machineType": "Advanced Micro Devices X86-64",
-    "elfType": "ET_EXEC"
-  },
-  "sections": [ { "name": ".text", "type": "SHT_PROGBITS", "address": "0x401000", "size": 4096, "flags": "AX" } ],
-  "symbols": [ { "name": "printf", "binding": "GLOBAL", "type": "FUNC", "imported": true } ],
-  "mitigations": {
-    "nx": true,
-    "pie": false,
-    "relro": "partial",
-    "stackCanary": true,
-    "rpath": false
-  },
-  "entropy": [ { "sectionName": ".text", "entropy": 5.82, "packed": false } ],
-  "suspiciousStrings": [ { "string": "/bin/sh", "category": "Shell Command", "section": ".rodata" } ]
-}
+```python
+from elf_analyzer import analyze_binary, parse_elf
+from elf_analyzer.disasm import build_cfg, cfg_to_mermaid
+
+report = analyze_binary("target.elf")
+print("Architecture:", report["elfHeader"]["machine"])
+print("Hardening Score:", report["mitigations"]["score"])
+print("Overall Entropy:", report["entropy"]["overall"])
+
+elf = parse_elf("target.elf")
+cfg = build_cfg(elf, symbol_name="main")
+print(cfg_to_mermaid(cfg))
 ```
 
 ---
 
-## Security
+## Running Tests
 
-- Analysis workers run in isolated Docker containers with no network access
-- Binary files are bind-mounted read-only into worker containers
-- Containers are destroyed after each job
-- Passwords hashed with bcrypt (cost factor 12)
-- API keys stored as SHA-256 hashes, never in plaintext
-- All routes protected with Helmet.js security headers
-- File magic byte validation before any processing
-- Upload directory never exposed as a static route
-
-
----
-
-## Limits
-
-| Resource | Limit |
-|---|---|
-| Max upload size | 50 MB |
-| Uploads per hour | 20 per user |
-| Analysis timeout | 30 seconds |
-| Login attempts | 10 per 15 min per IP |
-| Public report requests | 60 per min per IP |
-
----
+```bash
+python -m unittest discover -s tests -v
+```

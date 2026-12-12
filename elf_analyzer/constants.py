@@ -1,0 +1,207 @@
+"""ELF specification constants, enums, and flag definitions."""
+
+ELF_MAGIC = b"\x7fELF"
+
+EI_CLASS = {1: "ELFCLASS32", 2: "ELFCLASS64"}
+EI_DATA = {1: "ELFDATA2LSB", 2: "ELFDATA2MSB"}
+EI_OSABI = {
+    0: "ELFOSABI_SYSV",
+    1: "ELFOSABI_HPUX",
+    2: "ELFOSABI_NETBSD",
+    3: "ELFOSABI_LINUX",
+    6: "ELFOSABI_SOLARIS",
+    7: "ELFOSABI_AIX",
+    8: "ELFOSABI_IRIX",
+    9: "ELFOSABI_FREEBSD",
+    12: "ELFOSABI_OPENBSD",
+    64: "ELFOSABI_ARM_AEABI",
+    97: "ELFOSABI_ARM",
+    255: "ELFOSABI_STANDALONE",
+}
+
+E_TYPE = {
+    0: "ET_NONE",
+    1: "ET_REL",
+    2: "ET_EXEC",
+    3: "ET_DYN",
+    4: "ET_CORE",
+}
+
+E_MACHINE = {
+    0: "EM_NONE",
+    2: "EM_SPARC",
+    3: "EM_386",
+    8: "EM_MIPS",
+    20: "EM_PPC",
+    21: "EM_PPC64",
+    40: "EM_ARM",
+    42: "EM_SH",
+    50: "EM_IA_64",
+    62: "EM_X86_64",
+    183: "EM_AARCH64",
+    243: "EM_RISCV",
+    247: "EM_BPF",
+    258: "EM_LOONGARCH",
+}
+
+PT_TYPE = {
+    0: "PT_NULL",
+    1: "PT_LOAD",
+    2: "PT_DYNAMIC",
+    3: "PT_INTERP",
+    4: "PT_NOTE",
+    5: "PT_SHLIB",
+    6: "PT_PHDR",
+    7: "PT_TLS",
+    0x6474E550: "PT_GNU_EH_FRAME",
+    0x6474E551: "PT_GNU_STACK",
+    0x6474E552: "PT_GNU_RELRO",
+    0x6474E553: "PT_GNU_PROPERTY",
+}
+
+PF_X = 0x1
+PF_W = 0x2
+PF_R = 0x4
+
+SH_TYPE = {
+    0: "SHT_NULL",
+    1: "SHT_PROGBITS",
+    2: "SHT_SYMTAB",
+    3: "SHT_STRTAB",
+    4: "SHT_RELA",
+    5: "SHT_HASH",
+    6: "SHT_DYNAMIC",
+    7: "SHT_NOTE",
+    8: "SHT_NOBITS",
+    9: "SHT_REL",
+    10: "SHT_SHLIB",
+    11: "SHT_DYNSYM",
+    14: "SHT_INIT_ARRAY",
+    15: "SHT_FINI_ARRAY",
+    16: "SHT_PREINIT_ARRAY",
+    17: "SHT_GROUP",
+    18: "SHT_SYMTAB_SHNDX",
+    0x6FFFFFF6: "SHT_GNU_HASH",
+    0x6FFFFFFD: "SHT_GNU_verdef",
+    0x6FFFFFFE: "SHT_GNU_verneed",
+    0x6FFFFFFF: "SHT_GNU_versym",
+}
+
+SHF_WRITE = 0x1
+SHF_ALLOC = 0x2
+SHF_EXECINSTR = 0x4
+SHF_MERGE = 0x10
+SHF_STRINGS = 0x20
+SHF_INFO_LINK = 0x40
+SHF_LINK_ORDER = 0x80
+SHF_GROUP = 0x200
+SHF_TLS = 0x400
+
+STB_BIND = {0: "STB_LOCAL", 1: "STB_GLOBAL", 2: "STB_WEAK", 10: "STB_GNU_UNIQUE"}
+STT_TYPE = {
+    0: "STT_NOTYPE",
+    1: "STT_OBJECT",
+    2: "STT_FUNC",
+    3: "STT_SECTION",
+    4: "STT_FILE",
+    5: "STT_COMMON",
+    6: "STT_TLS",
+    10: "STT_GNU_IFUNC",
+}
+STV_VISIBILITY = {0: "STV_DEFAULT", 1: "STV_INTERNAL", 2: "STV_HIDDEN", 3: "STV_PROTECTED"}
+
+SHN_SPECIAL = {
+    0: "SHN_UNDEF",
+    0xFFF1: "SHN_ABS",
+    0xFFF2: "SHN_COMMON",
+}
+
+DT_TAGS = {
+    0: "DT_NULL",
+    1: "DT_NEEDED",
+    2: "DT_PLTRELSZ",
+    3: "DT_PLTGOT",
+    4: "DT_HASH",
+    5: "DT_STRTAB",
+    6: "DT_SYMTAB",
+    7: "DT_RELA",
+    8: "DT_RELASZ",
+    9: "DT_RELAENT",
+    10: "DT_STRSZ",
+    11: "DT_SYMENT",
+    12: "DT_INIT",
+    13: "DT_FINI",
+    14: "DT_SONAME",
+    15: "DT_RPATH",
+    16: "DT_SYMBOLIC",
+    17: "DT_REL",
+    18: "DT_RELSZ",
+    19: "DT_RELENT",
+    20: "DT_PLTREL",
+    21: "DT_DEBUG",
+    22: "DT_TEXTREL",
+    23: "DT_JMPREL",
+    24: "DT_BIND_NOW",
+    25: "DT_INIT_ARRAY",
+    26: "DT_FINI_ARRAY",
+    27: "DT_INIT_ARRAYSZ",
+    28: "DT_FINI_ARRAYSZ",
+    29: "DT_RUNPATH",
+    30: "DT_FLAGS",
+    32: "DT_PREINIT_ARRAY",
+    33: "DT_PREINIT_ARRAYSZ",
+    0x6FFFFEF5: "DT_GNU_HASH",
+    0x6FFFFFFB: "DT_FLAGS_1",
+    0x6FFFFFFE: "DT_VERNEED",
+    0x6FFFFFFF: "DT_VERNEEDNUM",
+    0x6FFFFFF0: "DT_VERSYM",
+    0x6FFFFFF9: "DT_RELACOUNT",
+}
+
+DF_TEXTREL = 0x4
+DF_BIND_NOW = 0x8
+DF_1_NOW = 0x1
+DF_1_PIE = 0x08000000
+
+# GNU Note constants
+NT_GNU_ABI_TAG = 1
+NT_GNU_BUILD_ID = 3
+NT_GNU_PROPERTY_TYPE_0 = 5
+
+GNU_PROPERTY_X86_FEATURE_1_AND = 0xC0000002
+GNU_PROPERTY_X86_FEATURE_1_IBT = 0x1
+GNU_PROPERTY_X86_FEATURE_1_SHSTK = 0x2
+GNU_PROPERTY_AARCH64_FEATURE_1_AND = 0xC0000000
+GNU_PROPERTY_AARCH64_FEATURE_1_BTI = 0x1
+GNU_PROPERTY_AARCH64_FEATURE_1_PAC = 0x2
+
+R_X86_64 = {
+    0: "R_X86_64_NONE",
+    1: "R_X86_64_64",
+    2: "R_X86_64_PC32",
+    5: "R_X86_64_COPY",
+    6: "R_X86_64_GLOB_DAT",
+    7: "R_X86_64_JUMP_SLOT",
+    8: "R_X86_64_RELATIVE",
+    9: "R_X86_64_GOTPCREL",
+    37: "R_X86_64_IRELATIVE",
+}
+
+R_386 = {
+    0: "R_386_NONE",
+    1: "R_386_32",
+    2: "R_386_PC32",
+    5: "R_386_COPY",
+    6: "R_386_GLOB_DAT",
+    7: "R_386_JMP_SLOT",
+    8: "R_386_RELATIVE",
+}
+
+R_AARCH64 = {
+    0: "R_AARCH64_NONE",
+    257: "R_AARCH64_ABS64",
+    1024: "R_AARCH64_COPY",
+    1025: "R_AARCH64_GLOB_DAT",
+    1026: "R_AARCH64_JUMP_SLOT",
+    1027: "R_AARCH64_RELATIVE",
+}

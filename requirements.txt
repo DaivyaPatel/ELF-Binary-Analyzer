@@ -1,0 +1,5 @@
+click>=8.1
+rich>=13.7
+networkx>=3.2
+# Optional multi-architecture disassembler (built-in x86/x86_64 decoder works without it):
+# capstone>=5.0
